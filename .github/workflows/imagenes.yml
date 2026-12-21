@@ -1,0 +1,104 @@
+name: Fabricar imágenes DvLink de prueba
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'imagenes/**'
+      - '.github/workflows/imagenes.yml'
+permissions:
+  contents: read
+concurrency:
+  group: dvlink-imagenes
+  cancel-in-progress: false
+jobs:
+  congelar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Capturar la versión pública del agente y los programas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash imagenes/preparar.sh snapshot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot
+          path: snapshot/
+          if-no-files-found: error
+          retention-days: 3
+  fabricar:
+    needs: congelar
+    name: Imagen ${{ matrix.bits }} bits
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { bits: 32, arq: armv6, runner: ubuntu-24.04 }
+          - { bits: 64, arq: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot
+          path: snapshot/
+      - uses: docker/setup-qemu-action@v3
+        if: matrix.arq == 'armv6'
+        with:
+          platforms: arm
+      - name: Espacio y herramientas del ejecutor temporal
+        run: |
+          df -h
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends git xz-utils
+      - name: Fabricar y comprobar
+        run: bash imagenes/construir.sh ${{ matrix.arq }} snapshot salida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: imagen-${{ matrix.bits }}
+          path: salida/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+  publicar:
+    needs: fabricar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: imagen-*
+          merge-multiple: true
+          path: salida/
+      - name: Generar catálogo y publicar las dos imágenes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for n in 32 64; do
+            test -s "salida/dvlink-${n}bits.img.xz"
+            test -s "salida/dvlink-${n}bits.json"
+          done
+          TAG="pruebas-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          curl -fsSL --retry 3 https://downloads.raspberrypi.com/os_list_imagingutility_v4.json -o oficial.json
+          python3 imagenes/catalogo.py oficial.json salida "$TAG" "$GITHUB_REPOSITORY" > salida/imager.json
+          (cd salida; sha256sum *.img.xz > SHA256SUMS)
+          python3 -m json.tool salida/imager.json >/dev/null
+          gh release create "$TAG" salida/*.img.xz salida/dvlink-*bits.json salida/imager.json salida/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "DvLink · imágenes de PRUEBAS (32 y 64 bits)" \
+            --notes "Imágenes experimentales, pendientes de arranque físico y de comprobar la protección de la tarjeta. Agente de la versión pública capturada en la fabricación; no despliegan una versión candidata en el VPS."
+          # Solo cambiar la lista que consume Imager cuando AMBAS se publicaron.
+          cp salida/imager.json imager.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add imager.json
+          git commit -m "Actualizar catálogo Imager de pruebas: $TAG"
+          git push origin main
