@@ -32,7 +32,7 @@ python3 - "$F/instalar.sh" <<'PY'
 import re,sys,pathlib
 p=pathlib.Path(sys.argv[1]); s=p.read_text()
 if 'DVLINK_LOCAL' not in s:
-    s,n=re.subn(r'^bajar\(\) \{[^\n]*\}$', lambda m:'bajar() { cp "/tmp/dvlink-bundle/$1" "$TMP/$1" || falla "falta $1 en la instantánea"; }', s, count=1,flags=re.M)
+    s,n=re.subn(r'^bajar\(\) \{[^\n]*\}$', lambda m:'bajar() { cp "${DVLINK_LOCAL:?}/$1" "$TMP/$1" || falla "falta $1 en la instantánea"; }', s, count=1,flags=re.M)
     if n!=1: raise SystemExit("Instalador desconocido: falta modo local")
 old='case "$(uname -m)" in'
 if s.count(old)!=1: raise SystemExit("Instalador desconocido: falta arquitectura")
