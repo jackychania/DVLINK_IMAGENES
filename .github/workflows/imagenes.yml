@@ -1,6 +1,9 @@
 name: Fabricar imágenes DvLink
 on:
   workflow_dispatch:
+  # Cada madrugada mira si la web tiene otra versión; si es la misma, no fabrica.
+  schedule:
+    - cron: '17 3 * * *'
   push:
     branches: [main]
     paths:
@@ -12,15 +15,41 @@ concurrency:
   group: dvlink-imagenes
   cancel-in-progress: false
 jobs:
+  vigilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      fabricar: ${{ steps.mirar.outputs.fabricar }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: mirar
+        name: ¿Hay una versión nueva?
+        run: |
+          set -euo pipefail
+          si() { echo "$2"; echo "fabricar=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$GITHUB_EVENT_NAME" = schedule ] || si true "Pedido a mano o receta nueva: se fabrica"
+          curl -fsSL --retry 3 https://dvlink.duckdns.org/descargas/SHA256SUMS -o sumas.txt || si false "La web no responde: se mirará en la próxima"
+          grep -Eq '^[a-fA-F0-9]{64} [ *]dvlink-arm64$' sumas.txt || si false "Respuesta rara de la web: se mirará en la próxima"
+          huella="$(sha256sum < sumas.txt | cut -d' ' -f1)"
+          [ "$huella" != "$(cat huella.txt 2>/dev/null || true)" ] || si false "Las imágenes ya llevan esta versión"
+          si true "Hay una versión nueva: se fabrican"
   congelar:
+    needs: vigilar
+    if: needs.vigilar.outputs.fabricar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      huella: ${{ steps.huella.outputs.huella }}
     steps:
       - uses: actions/checkout@v4
       - name: Capturar la versión pública del agente y los programas
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash imagenes/preparar.sh snapshot
+      - id: huella
+        run: echo "huella=$(sha256sum < snapshot/SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: snapshot
@@ -63,7 +92,7 @@ jobs:
           compression-level: 0
           retention-days: 3
   publicar:
-    needs: fabricar
+    needs: [congelar, fabricar]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
@@ -80,6 +109,7 @@ jobs:
       - name: Generar catálogo y publicar las dos imágenes
         env:
           GH_TOKEN: ${{ github.token }}
+          HUELLA: ${{ needs.congelar.outputs.huella }}
         run: |
           set -euo pipefail
           for n in 32 64; do
@@ -97,9 +127,10 @@ jobs:
             --notes "32 bits: Raspberry Pi Zero W y todas las demás. 64 bits: Zero 2 W, Pi 3, Pi 4 y Pi 5. Cómo grabarlas: https://dvlink.duckdns.org/#ayuda"
           # Solo cambiar la lista que consume Imager cuando AMBAS se publicaron.
           cp salida/imager.json imager.json
+          echo "$HUELLA" > huella.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add imager.json
+          git add imager.json huella.txt
           git commit -m "Actualizar catálogo de Imager: $TAG"
           git push origin main
           echo "TAG=$TAG" >> "$GITHUB_ENV"

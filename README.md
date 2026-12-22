@@ -13,7 +13,7 @@ contenido > URL personalizada, y pega
 La guía completa está en la web, en «Ayuda». Aquí solo queda la última imagen
 de cada tipo. No llevan contraseñas ni claves, y SSH viene apagado.
 
-Se fabrican con pi-gen al pulsar «Run workflow» en
-[Actions](https://github.com/jackychania/DVLINK_IMAGENES/actions) o al cambiar
-la receta, con la versión pública de DvLink de ese momento. Se comprueba la suma
+Se fabrican solas con pi-gen: cada madrugada se mira si hay una versión nueva
+de DvLink y, si la hay, se hacen las dos. También al cambiar la receta o al pulsar
+«Run workflow» en [Actions](https://github.com/jackychania/DVLINK_IMAGENES/actions). Se comprueba la suma
 SHA256 de todo lo que entra, y solo se publican si han salido bien las dos.
