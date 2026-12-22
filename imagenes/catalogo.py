@@ -23,8 +23,8 @@ for bits,arch in [(32,"armv6"),(64,"arm64")]:
     for k in ("extract_sha256","image_download_sha256"):
         assert re.fullmatch(r"[a-f0-9]{64}",m[k])
     assert m["image_download_size"]>0 and m["extract_size"]>0
-    out.append(dict(name=f"DvLink 2.0 · {bits} bits (PRUEBAS)",
-      description="Hotspot digital preinstalado; imagen de prueba",
+    out.append(dict(name=f"DvLink 2.0 · {bits} bits",
+      description="Hotspot digital, listo para usar",
       website="https://dvlink.duckdns.org",
       url=f"https://github.com/{repo}/releases/download/{tag}/{m['archivo']}",
       release_date=datetime.date.today().isoformat(),

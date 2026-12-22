@@ -1,4 +1,4 @@
-name: Fabricar imágenes DvLink de prueba
+name: Fabricar imágenes DvLink
 on:
   workflow_dispatch:
   push:
@@ -86,19 +86,31 @@ jobs:
             test -s "salida/dvlink-${n}bits.img.xz"
             test -s "salida/dvlink-${n}bits.json"
           done
-          TAG="pruebas-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          TAG="dvlink-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           curl -fsSL --retry 3 https://downloads.raspberrypi.com/os_list_imagingutility_v4.json -o oficial.json
           python3 imagenes/catalogo.py oficial.json salida "$TAG" "$GITHUB_REPOSITORY" > salida/imager.json
           (cd salida; sha256sum *.img.xz > SHA256SUMS)
           python3 -m json.tool salida/imager.json >/dev/null
           gh release create "$TAG" salida/*.img.xz salida/dvlink-*bits.json salida/imager.json salida/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "DvLink · imágenes de PRUEBAS (32 y 64 bits)" \
-            --notes "Imágenes experimentales, pendientes de arranque físico y de comprobar la protección de la tarjeta. Agente de la versión pública capturada en la fabricación; no despliegan una versión candidata en el VPS."
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "DvLink 2.0 · imágenes de 32 y 64 bits" \
+            --notes "32 bits: Raspberry Pi Zero W y todas las demás. 64 bits: Zero 2 W, Pi 3, Pi 4 y Pi 5. Cómo grabarlas: https://dvlink.duckdns.org/#ayuda"
           # Solo cambiar la lista que consume Imager cuando AMBAS se publicaron.
           cp salida/imager.json imager.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add imager.json
-          git commit -m "Actualizar catálogo Imager de pruebas: $TAG"
+          git commit -m "Actualizar catálogo de Imager: $TAG"
           git push origin main
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Dejar solo las imágenes nuevas
+        # Va lo último: si algo falla antes, las anteriores siguen ahí.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' > publicadas.txt
+          grep -qxF "$TAG" publicadas.txt
+          while read -r t; do
+            case "$t" in "$TAG") ;; pruebas-* | dvlink-*) gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag ;; esac
+          done < publicadas.txt
