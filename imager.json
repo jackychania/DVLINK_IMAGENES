@@ -95,11 +95,11 @@
   },
   "os_list": [
     {
-      "name": "DvLink 2.0 · 32 bits (PRUEBAS)",
-      "description": "Hotspot digital preinstalado; imagen de prueba",
+      "name": "DvLink 2.0 · 32 bits",
+      "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/pruebas-20261221-50900119563-1/dvlink-32bits.img.xz",
-      "release_date": "2026-12-21",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261222-50953021721-1/dvlink-32bits.img.xz",
+      "release_date": "2026-12-22",
       "architecture": "armhf",
       "init_format": "cloudinit-rpi",
       "devices": [
@@ -113,16 +113,16 @@
         "pi5-64bit"
       ],
       "extract_size": 2860515328,
-      "extract_sha256": "3230cf7774f4d57bf8210916f191d40b43fa7ed6873f4b480cee0cf339b648f5",
-      "image_download_size": 601852868,
-      "image_download_sha256": "0bb6269357fc31f5d77b91854523950033efe1305db042df9ea21ffcf21ca863"
+      "extract_sha256": "7d177a5c5768bc73944be2aa9abea3a1071cad1d9ac03af02a98892b359d97c2",
+      "image_download_size": 602121668,
+      "image_download_sha256": "6876ccedc9e785150f64b8187da3084a93a71d77d98c5db3eccd7c3747ed6d9d"
     },
     {
-      "name": "DvLink 2.0 · 64 bits (PRUEBAS)",
-      "description": "Hotspot digital preinstalado; imagen de prueba",
+      "name": "DvLink 2.0 · 64 bits",
+      "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/pruebas-20261221-50900119563-1/dvlink-64bits.img.xz",
-      "release_date": "2026-12-21",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261222-50953021721-1/dvlink-64bits.img.xz",
+      "release_date": "2026-12-22",
       "architecture": "arm64",
       "init_format": "cloudinit-rpi",
       "devices": [
@@ -131,9 +131,9 @@
         "pi5-64bit"
       ],
       "extract_size": 3112173568,
-      "extract_sha256": "ecfc04fe138d181f637b66b8a6e495992a78c0dddb66aa67ec7009e978242259",
-      "image_download_size": 581639044,
-      "image_download_sha256": "8fcfabe358975df3a2f643d4f18d945c9d4bede4ae793f4839ba11a99f781148"
+      "extract_sha256": "8e9ae59417641990d54848596d9544fdc79129d4a00a81755c5a390bdeee86ef",
+      "image_download_size": 581558168,
+      "image_download_sha256": "be4ac1ad1403b6496b63e376877f11fd2eace71cb97268fd25c3025294d00399"
     }
   ]
 }
