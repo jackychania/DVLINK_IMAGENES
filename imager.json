@@ -98,8 +98,8 @@
       "name": "DvLink 2.0 · 32 bits",
       "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261222-50998353161-1/dvlink-32bits.img.xz",
-      "release_date": "2026-12-22",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261223-51306410473-1/dvlink-32bits.img.xz",
+      "release_date": "2026-12-23",
       "architecture": "armhf",
       "init_format": "cloudinit-rpi",
       "devices": [
@@ -113,16 +113,16 @@
         "pi5-64bit"
       ],
       "extract_size": 2860515328,
-      "extract_sha256": "d55b1e8a4ab62bdd39c3dd43c3c7dfa2bfa19ddcc211c54e651c26740c13b5dc",
-      "image_download_size": 602563436,
-      "image_download_sha256": "434d2c53b24b46e467060198faaac13884ac35f42c9744b4a32807f57f3636e4"
+      "extract_sha256": "07e517673aa59e4c00f170f8c608e82a4be4659a0cb7e7b2a40242dbef5f9580",
+      "image_download_size": 602556268,
+      "image_download_sha256": "d0b082efeb90f65d451804a22a0260352e8958c24483d12859e80e36327945b6"
     },
     {
       "name": "DvLink 2.0 · 64 bits",
       "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261222-50998353161-1/dvlink-64bits.img.xz",
-      "release_date": "2026-12-22",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261223-51306410473-1/dvlink-64bits.img.xz",
+      "release_date": "2026-12-23",
       "architecture": "arm64",
       "init_format": "cloudinit-rpi",
       "devices": [
@@ -130,10 +130,10 @@
         "pi4-64bit",
         "pi5-64bit"
       ],
-      "extract_size": 3112173568,
-      "extract_sha256": "6a8714db43137928646d5df17f3d78acb7cc89626a703a36457669190d65ebe2",
-      "image_download_size": 580428916,
-      "image_download_sha256": "e8a0217967c92082371cf209546e1c445058040449a25bef894ded510d7e597a"
+      "extract_size": 3120562176,
+      "extract_sha256": "97c856514923767bcb543de533e975ab23980f64eaa6c424d2e40a3b018564b6",
+      "image_download_size": 577203720,
+      "image_download_sha256": "3ae0d618bfb24cf0b17b4f232d46f2cf902273289ee7713f793e23c93b581a17"
     }
   ]
 }
