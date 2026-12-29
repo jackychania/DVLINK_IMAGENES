@@ -98,7 +98,7 @@
       "name": "DvLink 2.0 · 32 bits",
       "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261229-52481630175-1/dvlink-32bits.img.xz",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261229-52507446089-1/dvlink-32bits.img.xz",
       "release_date": "2026-12-29",
       "architecture": "armhf",
       "init_format": "cloudinit-rpi",
@@ -113,15 +113,15 @@
         "pi5-64bit"
       ],
       "extract_size": 2818572288,
-      "extract_sha256": "806f97773ad10ae3506762074df57c9c671929b2e1d6183ab5ed7613ea920896",
-      "image_download_size": 592939356,
-      "image_download_sha256": "2cda2175956077dd67641ebbba44c3e724010313a13bed97c128cc321a977d29"
+      "extract_sha256": "008d3c9592e94654dc8f079819def32378b2a20d592212f3b7055b7d628b76de",
+      "image_download_size": 592956060,
+      "image_download_sha256": "77cb2d2834cae1df25fac94e082bd77e589c96a29d3f7c78a2c9f132c2d3fad6"
     },
     {
       "name": "DvLink 2.0 · 64 bits",
       "description": "Hotspot digital, listo para usar",
       "website": "https://dvlink.duckdns.org",
-      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261229-52481630175-1/dvlink-64bits.img.xz",
+      "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/dvlink-20261229-52507446089-1/dvlink-64bits.img.xz",
       "release_date": "2026-12-29",
       "architecture": "arm64",
       "init_format": "cloudinit-rpi",
@@ -131,9 +131,9 @@
         "pi5-64bit"
       ],
       "extract_size": 3061841920,
-      "extract_sha256": "2da4929dc4ae6c27323c1dc87d44d70c5359e26056f9d69bec556e4d9ebfdf83",
-      "image_download_size": 576782148,
-      "image_download_sha256": "a3394db1e16960ce686e7480876bd11c904144b90a5d108924594a00d02d753d"
+      "extract_sha256": "fdaad848b4aa3fface1697e457c46a5c80289f401df3f9f8be8724ad0433c884",
+      "image_download_size": 576676308,
+      "image_download_sha256": "bb671e791efc976a0734d130357d6bcdef1476eeb8ed489ba2b96a3da1dcfad6"
     }
   ]
 }
