@@ -134,6 +134,9 @@ jobs:
             --title "DvLink 2.0 · imágenes de 32 y 64 bits" \
             --notes "32 bits: Raspberry Pi Zero W y todas las demás. 64 bits: Zero 2 W, Pi 3, Pi 4 y Pi 5. Cómo grabarlas: https://dvlink.duckdns.org/#ayuda. Licencia y avisos de cada autor: https://dvlink.duckdns.org/licencia.html. Los programas de radio son GPL-2.0 y su código está en https://github.com/jackychania/DVLINK_PROGRAMAS/releases"
           # Solo cambiar la lista que consume Imager cuando AMBAS se publicaron.
+          # La que estaba en la lista hasta ahora se guarda una semana más.
+          ANTERIOR="$(jq -r '.os_list[0].url // "" | split("/")[-2] // ""' imager.json)"
+          echo "ANTERIOR=$ANTERIOR" >> "$GITHUB_ENV"
           cp salida/imager.json imager.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -143,8 +146,10 @@ jobs:
           git pull --rebase origin main
           git push origin main
           echo "TAG=$TAG" >> "$GITHUB_ENV"
-      - name: Dejar solo las imágenes nuevas
-        # Va lo último: si algo falla antes, las anteriores siguen ahí.
+      - name: Dejar solo las imágenes nuevas y las anteriores
+        # Va lo último: si algo falla antes, no se borra nada. Las anteriores se
+        # quedan hasta la siguiente: la web y Raspberry Pi Imager tardan unos
+        # minutos en ver la lista nueva, y alguien puede estar bajándolas.
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -152,5 +157,5 @@ jobs:
           gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' > publicadas.txt
           grep -qxF "$TAG" publicadas.txt
           while read -r t; do
-            case "$t" in "$TAG") ;; pruebas-* | dvlink-*) gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag ;; esac
+            case "$t" in "$TAG" | "$ANTERIOR") ;; pruebas-* | dvlink-*) gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag ;; esac
           done < publicadas.txt

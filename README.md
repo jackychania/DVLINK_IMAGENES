@@ -10,8 +10,8 @@ se enciende y se añade el hotspot en <https://dvlink.duckdns.org>.
 contenido > URL personalizada, y pega
 `https://raw.githubusercontent.com/jackychania/DVLINK_IMAGENES/main/imager.json`.
 
-La guía completa está en la web, en «Ayuda». Aquí solo queda la última imagen
-de cada tipo. No llevan contraseñas ni claves, y SSH viene apagado.
+La guía completa está en la web, en «Ayuda». Aquí quedan la última imagen
+de cada tipo y la anterior. No llevan contraseñas ni claves, y SSH viene apagado.
 
 Se fabrican solas con pi-gen cada lunes de madrugada, después de
 [los programas](https://github.com/jackychania/DVLINK_PROGRAMAS), con lo último de
