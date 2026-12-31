@@ -139,6 +139,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add imager.json
           git commit -m "Actualizar catálogo de Imager: $TAG"
+          # Otro flujo puede haber subido algo a la vez: se pone encima.
+          git pull --rebase origin main
           git push origin main
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Dejar solo las imágenes nuevas
