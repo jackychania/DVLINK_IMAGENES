@@ -47,21 +47,28 @@ poner_wifi() {
 # poner_en_nm: con NetworkManager, igual que la guarda la página de la placa. Se
 # abre paso aunque esté abierta la red propia; si no entra, DvLink la vuelve a abrir.
 poner_en_nm() {
-	local red="$1" clave="$2" viejas u; shift
+	local red="$1" clave="$2" viejas u id puesta=""; shift
 	[ -z "$2" ] || iw reg set "$2" 2>/dev/null
 	for _ in $(seq 15); do [ ! -e "$WLAN" ] || break; sleep 2; done
 	if [ ! -e "$WLAN" ]; then apunta "La placa no encuentra su Wi-Fi."; return 0; fi
 	for _ in $(seq 60); do nmcli -t general >/dev/null 2>&1 && break; sleep 2; done # al encender, aún no contesta
 	viejas="$(nmcli -g NAME,UUID,TYPE connection show 2>/dev/null | grep ':802-11-wireless$' | awk -F: '{print $(NF-1)}')"
-	set -- connection add type wifi ifname wlan0 con-name "$red" ssid "$red" connection.autoconnect yes 802-11-wireless.hidden yes
+	id="$(cat /proc/sys/kernel/random/uuid)"
+	set -- connection add type wifi ifname wlan0 connection.uuid "$id" con-name "$red" ssid "$red" connection.autoconnect yes 802-11-wireless.hidden yes
 	[ -z "$clave" ] || set -- "$@" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$clave"
-	if ! nmcli "$@" >/dev/null 2>&1; then apunta "La placa no ha aceptado los datos de la Wi-Fi."; return 0; fi
+	# Recién encendida puede contestar y aún no guardar nada: se insiste. A veces la
+	# guarda aunque diga que no, y entonces no hay que ponerla dos veces.
+	for _ in $(seq "${DVLINK_INTENTOS:-20}"); do
+		if nmcli "$@" >/dev/null 2>&1 || nmcli -g connection.uuid connection show uuid "$id" >/dev/null 2>&1; then puesta=1; break; fi
+		sleep "${DVLINK_PAUSA:-6}"
+	done
+	if [ -z "$puesta" ]; then apunta "La placa no ha aceptado los datos de la Wi-Fi."; return 0; fi
 	# La misma red con otra contraseña: vale la que se acaba de escribir.
 	for u in $viejas; do
-		[ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" != "$(nmcli -g 802-11-wireless.ssid connection show "$red" 2>/dev/null | tail -1)" ] || nmcli connection delete uuid "$u" >/dev/null 2>&1
+		[ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" != "$(nmcli -g 802-11-wireless.ssid connection show uuid "$id" 2>/dev/null)" ] || nmcli connection delete uuid "$u" >/dev/null 2>&1
 	done
 	apunta "Wi-Fi de wifi.txt puesta. Conectando..."
-	nmcli -w 60 connection up "$red" >/dev/null 2>&1 || true
+	nmcli -w 60 connection up uuid "$id" >/dev/null 2>&1 || true
 }
 
 # Contraseña olvidada: en esta tarjeta /boot no se ve desde Windows, así que el
@@ -90,6 +97,7 @@ poner_ssh() {
 
 por_que_no() {
 	if [ ! -e "$WLAN" ]; then echo "la placa no encuentra su Wi-Fi"
+	elif [ -e "$PORTAL" ] && ! iw dev wlan0 info 2>/dev/null | grep -q 'type AP' && ip -4 addr show wlan0 2>/dev/null | grep -q inet; then echo "conectada a la Wi-Fi, pero no llega a DvLink"
 	elif [ -e "$PORTAL" ]; then echo "conéctate con el móvil a la Wi-Fi «DvLink 2.0» o escribe la tuya en wifi.txt"
 	elif [ ! -e "$PLAN" ]; then echo "no hay ninguna Wi-Fi escrita en wifi.txt"
 	elif [ "$(cat /sys/class/net/wlan0/carrier 2>/dev/null)" != 1 ]; then echo "no se conecta a la Wi-Fi (nombre, contraseña, antena, o es de 5 GHz)"
