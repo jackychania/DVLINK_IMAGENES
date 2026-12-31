@@ -1,0 +1,10 @@
+{
+  "banana": {
+    "archivo": "dvlink-banana-pi-m2-zero.img.xz",
+    "version": "20261231.0002-200863c-v2.0.5",
+    "suma": "3678ca15aa682d7cddab3f062f0fb64e93bbb1539b71db17e7c0d0d2682fcc39",
+    "tamano": 439512676,
+    "tamano_abierta": 3758096384,
+    "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/banana-20261231-52876300815-1/dvlink-banana-pi-m2-zero.img.xz"
+  }
+}
