@@ -1,10 +1,10 @@
 {
   "banana": {
     "archivo": "dvlink-banana-pi-m2-zero.img.xz",
-    "version": "20261231.0002-200863c-v2.0.5",
-    "suma": "3678ca15aa682d7cddab3f062f0fb64e93bbb1539b71db17e7c0d0d2682fcc39",
-    "tamano": 439512676,
+    "version": "20261231.0932-2bb5b6a-v2.0.5",
+    "suma": "4f1db3e6ee611dc543aa34ba2b5db0ae672996684561948d1679ac1848053fba",
+    "tamano": 439699984,
     "tamano_abierta": 3758096384,
-    "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/banana-20261231-52876300815-1/dvlink-banana-pi-m2-zero.img.xz"
+    "url": "https://github.com/jackychania/DVLINK_IMAGENES/releases/download/banana-20261231-52933807191-1/dvlink-banana-pi-m2-zero.img.xz"
   }
 }
