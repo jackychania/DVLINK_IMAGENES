@@ -1,0 +1,162 @@
+#!/bin/bash
+# Va dentro de la imagen de prueba de otras placas (hacer-imagen.sh). En cada
+# encendido lee la partición DVLINK de la tarjeta (la que se ve en Windows), pone la
+# Wi-Fi escrita en wifi.txt y la primera vez instala DvLink. Lo que pasa queda en
+# estado.txt, en esa misma partición: si la placa no aparece, se mira allí.
+# No apunta nunca contraseñas ni el nombre de la Wi-Fi.
+set -u
+BASE="${DVLINK_BASE:-https://dvlink.duckdns.org}"
+T="${DVLINK_TARJETA:-/run/dvlink-tarjeta-fat}"
+HECHO=/var/lib/dvlink-estreno
+PLAN=/etc/netplan/60-dvlink-wifi.yaml
+WLAN=/sys/class/net/wlan0
+PORTAL=/etc/dvlink/otra-placa-portal # la imagen con la Wi-Fi propia «DvLink 2.0»
+
+apunta() { echo "$*"; echo "$(date '+%d/%m %H:%M:%S')  $*" | sed 's/$/\r/' >> "$T/estado.txt" 2>/dev/null; sync -f "$T" 2>/dev/null; }
+
+# campo NOMBRE: lo que hay tras el primer «=», sin tocar lo demás (una contraseña
+# puede llevar «=», «#» o comillas); solo se quitan los espacios de los lados.
+campo() { sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$T/wifi.txt" 2>/dev/null | sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" | sed 's/[[:space:]]*$//' | tail -1; }
+# vaciar NOMBRE: que no se quede escrita en la tarjeta.
+vaciar() { sed -i "s/^[[:space:]]*$1[[:space:]]*=.*/$1=\r/" "$T/wifi.txt"; }
+yaml() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+internet() { curl -fsS -m 10 -o /dev/null "$BASE/descargas/version.txt" 2>/dev/null; }
+
+poner_wifi() {
+	local red clave pais
+	red="$(campo red)"; clave="$(campo clave)"; pais="$(campo pais)"
+	[ -n "$red" ] || return 1
+	[[ "$pais" =~ ^[A-Za-z]{2}$ ]] || pais=ES
+	if [ -n "$clave" ] && { [ "${#clave}" -lt 8 ] || [ "${#clave}" -gt 63 ]; }; then
+		apunta "La contraseña de wifi.txt no puede ser: tiene que tener de 8 a 63 letras."
+		return 1
+	fi
+	if [ -e "$PORTAL" ]; then poner_en_nm "$red" "$clave" "${pais^^}"; return 0; fi
+	( umask 077
+	{
+		printf 'network:\n  version: 2\n  renderer: networkd\n  wifis:\n    wlan0:\n      dhcp4: true\n      regulatory-domain: %s\n      access-points:\n        %s:\n          hidden: true\n' "${pais^^}" "$(yaml "$red")"
+		[ -z "$clave" ] || printf '          password: %s\n' "$(yaml "$clave")"
+	} > "$PLAN.nuevo" ) && mv "$PLAN.nuevo" "$PLAN"
+	# Sin el aparato de Wi-Fi, netplan se queda esperándolo y no se apuntaría nada.
+	for _ in $(seq 15); do [ ! -e "$WLAN" ] || break; sleep 2; done
+	if [ ! -e "$WLAN" ]; then apunta "La placa no encuentra su Wi-Fi."; return 0; fi
+	apunta "Wi-Fi de wifi.txt puesta. Conectando..."
+	timeout 90 netplan apply >/dev/null 2>&1 || apunta "La placa no ha aceptado los datos de la Wi-Fi."
+}
+
+# poner_en_nm: con NetworkManager, igual que la guarda la página de la placa. Se
+# abre paso aunque esté abierta la red propia; si no entra, DvLink la vuelve a abrir.
+poner_en_nm() {
+	local red="$1" clave="$2" viejas u; shift
+	[ -z "$2" ] || iw reg set "$2" 2>/dev/null
+	for _ in $(seq 15); do [ ! -e "$WLAN" ] || break; sleep 2; done
+	if [ ! -e "$WLAN" ]; then apunta "La placa no encuentra su Wi-Fi."; return 0; fi
+	for _ in $(seq 60); do nmcli -t general >/dev/null 2>&1 && break; sleep 2; done # al encender, aún no contesta
+	viejas="$(nmcli -g NAME,UUID,TYPE connection show 2>/dev/null | grep ':802-11-wireless$' | awk -F: '{print $(NF-1)}')"
+	set -- connection add type wifi ifname wlan0 con-name "$red" ssid "$red" connection.autoconnect yes 802-11-wireless.hidden yes
+	[ -z "$clave" ] || set -- "$@" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$clave"
+	if ! nmcli "$@" >/dev/null 2>&1; then apunta "La placa no ha aceptado los datos de la Wi-Fi."; return 0; fi
+	# La misma red con otra contraseña: vale la que se acaba de escribir.
+	for u in $viejas; do
+		[ "$(nmcli -g 802-11-wireless.ssid connection show uuid "$u" 2>/dev/null)" != "$(nmcli -g 802-11-wireless.ssid connection show "$red" 2>/dev/null | tail -1)" ] || nmcli connection delete uuid "$u" >/dev/null 2>&1
+	done
+	apunta "Wi-Fi de wifi.txt puesta. Conectando..."
+	nmcli -w 60 connection up "$red" >/dev/null 2>&1 || true
+}
+
+# Contraseña olvidada: en esta tarjeta /boot no se ve desde Windows, así que el
+# fichero borrar-contrasena se deja en DVLINK y se lleva a donde lo busca DvLink.
+olvidada() {
+	local f hay=0
+	for f in "$T"/[Bb][Oo][Rr][Rr][Aa][Rr]*; do
+		[ -f "$f" ] || continue
+		rm -f "$f"; hay=1
+	done
+	[ "$hay" = 1 ] || return 0
+	touch /boot/borrar-contrasena
+	systemctl restart dvlink.service
+	apunta "Contraseña quitada: entra en la página y pon otra."
+}
+
+poner_ssh() {
+	local clave; clave="$(campo ssh)"
+	[ -n "$clave" ] || return 0
+	if printf 'root:%s\n' "$clave" | chpasswd 2>/dev/null; then
+		systemctl enable -q ssh.service; systemctl start --no-block ssh.service
+		apunta "SSH encendido (usuario root)."
+	fi
+	vaciar ssh
+}
+
+por_que_no() {
+	if [ ! -e "$WLAN" ]; then echo "la placa no encuentra su Wi-Fi"
+	elif [ -e "$PORTAL" ]; then echo "conéctate con el móvil a la Wi-Fi «DvLink 2.0» o escribe la tuya en wifi.txt"
+	elif [ ! -e "$PLAN" ]; then echo "no hay ninguna Wi-Fi escrita en wifi.txt"
+	elif [ "$(cat /sys/class/net/wlan0/carrier 2>/dev/null)" != 1 ]; then echo "no se conecta a la Wi-Fi (nombre, contraseña, antena, o es de 5 GHz)"
+	elif ! hostname -I | grep -q '[0-9]\.'; then echo "conectada a la Wi-Fi, pero el router no le da dirección"
+	else echo "conectada a la Wi-Fi, pero no llega a DvLink"; fi
+}
+
+diagnostico() {
+	{
+		echo "DvLink en otra placa: diagnóstico del $(date '+%d/%m/%Y %H:%M')"
+		echo "Placa:    $(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
+		echo "Núcleo:   $(uname -r)"
+		echo "Puerto:   $(readlink -f /dev/ttyAMA0 2>/dev/null || echo 'NO ESTÁ')"
+		echo "I2C:      $(ls /dev/i2c-* 2>/dev/null | tr '\n' ' ')"
+		echo "Wi-Fi:    $([ -e /sys/class/net/wlan0 ] && echo sí || echo NO)"
+		echo "DvLink:   $(cat /opt/dvlink/dvlink/actual/VERSION 2>/dev/null || echo 'sin instalar'), $(systemctl is-active dvlink.service)"
+		echo "Calor:    $(awk '{printf "%.0f grados", $1/1000}' /sys/class/thermal/thermal_zone0/temp 2>/dev/null)"
+		echo "Memoria:  $(free -m | awk '/^Mem/{print $7" MB libres de "$2}')"
+		echo; echo "Ajustes de arranque:"; grep -E '^(overlay|overlays|overlay_prefix|console)=' /boot/armbianEnv.txt
+		echo; echo "Del núcleo:"; dmesg 2>/dev/null | grep -iE 'ttyS|1c28|i2c|brcmfmac|mmc0|under-?voltage|error' | grep -viE 'ssid|command line' | tail -40
+		echo; echo "De DvLink:"; journalctl -b -u dvlink.service -o cat --no-pager 2>/dev/null | grep -iE 'placa|puerto|mmdvm|error|fall' | tail -30
+	} 2>/dev/null | sed 's/$/\r/' > "$T/diagnostico.txt"
+	sync -f "$T"
+}
+
+instalar() {
+	local g r; g="$(mktemp)"
+	# Armbian también tiene su primer encendido (claves de SSH) y usa dpkg: los dos a
+	# la vez se estorban. Al acabar se deshabilita él solo.
+	for _ in $(seq 60); do systemctl -q is-enabled armbian-firstrun.service 2>/dev/null || break; sleep 10; done
+	apunta "Instalando DvLink. Tarda unos minutos: no la apagues."
+	curl -fsSL --retry 3 -o "$g" "$BASE/instalar" && DVLINK_BASE="$BASE" bash "$g" </dev/null >/var/log/dvlink-estreno.log 2>&1
+	r=$?
+	rm -f "$g"
+	[ "$r" = 0 ] && return 0
+	apunta "No se ha podido instalar. Se intentará otra vez en un minuto. Lo último que dijo:"
+	tail -5 /var/log/dvlink-estreno.log 2>/dev/null | while read -r l; do apunta "    $l"; done
+	return 1
+}
+
+main() {
+	mkdir -p "$T" "$HECHO"
+	mountpoint -q "$T" || mount -o rw,umask=077,utf8 /dev/disk/by-label/DVLINK "$T" || echo "sin la partición DVLINK" >&2
+	# Que no crezca: solo los últimos encendidos.
+	[ ! -s "$T/estado.txt" ] || { tail -n 200 "$T/estado.txt" > /run/estado.dvlink; cat /run/estado.dvlink > "$T/estado.txt"; }
+	apunta "--- Encendida: $(tr -d '\0' < /proc/device-tree/model 2>/dev/null)"
+	local nueva=0 vueltas=0
+	poner_wifi && nueva=1 # antes que nada: es lo que más tarda en verse
+	poner_ssh
+	[ ! -e "$PORTAL" ] || olvidada
+	iw dev wlan0 set power_save off 2>/dev/null
+	until internet; do
+		vueltas=$((vueltas + 1))
+		[ $((vueltas % 12)) != 6 ] || { apunta "Sin internet: $(por_que_no)."; diagnostico; }
+		sleep 10
+	done
+	iw dev wlan0 set power_save off 2>/dev/null
+	apunta "Con internet."
+	# Solo cuando ha funcionado: si estaba mal, se corrige sin escribirlo todo.
+	if [ "$nueva" = 1 ]; then vaciar red; vaciar clave; fi
+	until [ -e "$HECHO/instalado" ]; do
+		if instalar; then touch "$HECHO/instalado"; sync; apunta "DvLink instalado."; else sleep 60; fi
+	done
+	apunta "Página de la placa: http://$(hostname -I | awk '{print $1}')  o  http://$(hostname).local"
+	[ -e /dev/ttyAMA0 ] || apunta "OJO: no aparece el puerto de los pines."
+	sleep "${DVLINK_ESPERA:-120}"
+	diagnostico
+	umount "$T" 2>/dev/null
+}
+[ "${1:-}" = funciones ] || main

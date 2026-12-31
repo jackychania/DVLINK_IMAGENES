@@ -1,0 +1,18 @@
+DvLink 2.0 en Banana Pi M2 Zero. IMAGEN DE PRUEBA.
+
+1. Abre wifi.txt (en esta misma unidad), escribe tu Wi-Fi y guarda.
+   Tiene que ser de 2,4 GHz y la placa necesita su antena puesta.
+2. Expulsa la tarjeta, ponla en la Banana con la placa de radio y dale corriente.
+3. Espera unos 15 minutos sin apagarla: la primera vez descarga e instala DvLink.
+4. En el navegador: http://dvlink-banana.local
+   Ahí sale el código de 6 cifras para añadirla en https://dvlink.duckdns.org
+5. Prueba solo con el Loro DvLink.
+
+Si no aparece, apágala, pon la tarjeta en el ordenador y mira estado.txt: dice en
+qué paso se ha quedado. Manda ese fichero y diagnostico.txt (no llevan contraseñas).
+
+LO QUE NO VA EN ESTA PRUEBA
+- Grabar el firmware de la placa de radio. No lo intentes.
+- La Wi-Fi propia «DvLink 2.0» y cambiar de Wi-Fi desde la página: se cambia
+  escribiendo otra en wifi.txt.
+- La tarjeta no va protegida: apágala desde la página, no tirando del cable.

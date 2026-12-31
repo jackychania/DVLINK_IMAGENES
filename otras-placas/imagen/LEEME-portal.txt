@@ -1,0 +1,21 @@
+DvLink 2.0 para Banana Pi BPI-M2 Zero. EN PRUEBAS: solo vale para ese modelo.
+
+1. Pon la antena de la Wi-Fi en la Banana, encaja la placa de radio en los 40 pines,
+   con su antena, y mete la tarjeta.
+2. Dale corriente por DC_IN (el de la esquina), no por OTG.
+3. Espera unos minutos y busca con el móvil la Wi-Fi «DvLink 2.0». No tiene contraseña.
+4. Se abre sola la página. Si no, entra en http://192.168.4.1
+5. Elige tu Wi-Fi (de 2,4 GHz) y sigue los pasos.
+6. Pruébala primero con el Loro DvLink.
+
+SI NO SALE LA WI-FI «DvLink 2.0»
+Pon la tarjeta en el ordenador, escribe tu Wi-Fi en wifi.txt (en esta misma unidad),
+guarda y vuelve a encenderla. Después entra en http://dvlink-banana.local
+Si tampoco, mándanos estado.txt y diagnostico.txt (no llevan contraseñas).
+
+CONTRASEÑA OLVIDADA
+Deja en esta unidad un fichero que se llame borrar-contrasena y enciéndela.
+
+LO QUE TODAVÍA NO VA
+- Grabar el firmware de la placa de radio. No lo intentes.
+- La tarjeta no va protegida: apágala desde la página, no tirando del cable.

@@ -1,0 +1,115 @@
+name: Fabricar imagen Banana Pi (en pruebas)
+# Aparte de las de Raspberry: otra carpeta, otra etiqueta (banana-…) y siempre como
+# preliminar. No toca imager.json ni la última publicada de las otras.
+on:
+  workflow_dispatch:
+  # Los lunes, detrás de las de Raspberry, que pueden tardar: se mira cuatro veces y
+  # fabrica la primera que las encuentra publicadas; la última, aunque no estén.
+  schedule:
+    - cron: '47 2 * * 1'
+    - cron: '47 5 * * 1'
+    - cron: '47 8 * * 1'
+    - cron: '47 11 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: dvlink-banana
+  cancel-in-progress: false
+jobs:
+  vigilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      fabricar: ${{ steps.mirar.outputs.fabricar }}
+    steps:
+      - id: mirar
+        name: ¿Toca fabricar?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INTENTO: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          si() { echo "$2"; echo "fabricar=$1" >> "$GITHUB_OUTPUT"; exit 0; }
+          [ "$GITHUB_EVENT_NAME" = schedule ] || si true "Pedido a mano: se fabrica"
+          domingo="$(date -u -d 'last sunday 23:00' +%Y-%m-%dT%H:%M:%SZ)"
+          banana="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.tag_name | startswith("banana-")) | .published_at] | max // ""')"
+          [[ "$banana" < "$domingo" ]] || si false "La de esta semana ya está publicada ($banana)"
+          raspberry="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .published_at)"
+          [[ "$raspberry" < "$domingo" ]] || si true "Las de Raspberry ya están ($raspberry): se fabrica"
+          [ "$INTENTO" != '47 11 * * 1' ] || si true "Último intento: se fabrica"
+          si false "Las de Raspberry no han acabado: se mirará en el siguiente intento"
+  fabricar:
+    needs: vigilar
+    if: needs.vigilar.outputs.fabricar == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: Herramientas del ejecutor temporal
+        run: |
+          df -h
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends fdisk dosfstools mtools e2fsprogs xz-utils jq python3-yaml
+      - name: Pruebas
+        run: |
+          bash otras-placas/probar.sh
+          bash otras-placas/imagen/probar.sh
+      - name: Sistema de partida
+        # Guardado aquí (base-banana) por si Armbian retira esa versión. fabricar.sh
+        # comprueba su suma, venga de donde venga.
+        run: |
+          set -euo pipefail
+          url="$(sed -n 's/^BASE_URL=//p' otras-placas/publicar/fabricar.sh)"; suma="$(sed -n 's/^BASE_SUMA=//p' otras-placas/publicar/fabricar.sh)"
+          mkdir base salida
+          if ! gh release download base-banana -p "$suma.img.xz" -D base; then
+            curl -fsSL --retry 3 -o "base/$suma.img.xz" "$url"
+            echo "$suma  base/$suma.img.xz" | sha256sum --strict -c -
+            gh release view base-banana >/dev/null 2>&1 || gh release create base-banana --prerelease --latest=false \
+              --title "Sistema de partida para Banana Pi" --notes "Armbian sin cambios, tal como lo publica https://github.com/armbian/community. No es para grabar."
+            gh release upload base-banana "base/$suma.img.xz" --clobber
+          fi
+          echo "BASE=base/$suma.img.xz" >> "$GITHUB_ENV"
+      - name: Fabricar y comprobar
+        run: |
+          sudo bash otras-placas/publicar/fabricar.sh salida "$BASE"
+          sudo chown -R "$(id -u):$(id -g)" salida
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          TAG="banana-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          (cd salida; sha256sum *.img.xz > SHA256SUMS)
+          gh release create "$TAG" salida/*.img.xz salida/*.json salida/SHA256SUMS \
+            --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "DvLink 2.0 · Banana Pi BPI-M2 Zero (en pruebas)" \
+            --notes "Solo para la Banana Pi BPI-M2 Zero, y en pruebas. Cómo grabarla: https://dvlink.duckdns.org/#ayuda. Hecha sobre Armbian (https://www.armbian.com). Licencia y avisos de cada autor: https://dvlink.duckdns.org/licencia.html. Los programas de radio son GPL-2.0 y su código está en https://github.com/jackychania/DVLINK_PROGRAMAS/releases"
+          # La anterior se guarda hasta la siguiente: la web tarda unos minutos en ver
+          # la nueva, y alguien puede estar bajándola.
+          ANTERIOR="$(jq -r '.banana.url // "" | split("/")[-2] // ""' otras.json 2>/dev/null || true)"
+          echo "ANTERIOR=$ANTERIOR" >> "$GITHUB_ENV"
+          # Lo que lee la web para su enlace, cuando ya está publicada.
+          jq --arg u "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/dvlink-banana-pi-m2-zero.img.xz" '{"banana": (. + {url: $u})}' \
+            salida/dvlink-banana-pi-m2-zero.json > otras.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add otras.json
+          git commit -m "Imagen de Banana Pi: $TAG"
+          for _ in 1 2 3; do git pull -q --rebase origin main && git push origin HEAD:main && break; sleep 10; done
+          git fetch -q origin main; git diff --quiet origin/main -- otras.json
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Dejar solo la nueva y la anterior
+        run: |
+          set -euo pipefail
+          gh release list --limit 100 --json tagName --jq '.[].tagName' > publicadas.txt
+          grep -qxF "$TAG" publicadas.txt
+          while read -r t; do
+            case "$t" in "$TAG" | "$ANTERIOR") ;; banana-*) gh release delete "$t" --yes --cleanup-tag ;; esac
+          done < publicadas.txt

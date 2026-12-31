@@ -1,0 +1,11 @@
+[Unit]
+Description=DvLink en otra placa: Wi-Fi de la tarjeta y primera instalación
+After=local-fs.target systemd-networkd.service NetworkManager.service armbian-firstrun.service
+
+[Service]
+ExecStart=/usr/local/sbin/dvlink-estreno
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

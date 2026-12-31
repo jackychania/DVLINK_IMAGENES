@@ -1,0 +1,9 @@
+Escribe detrás de cada = y guarda. Sin comillas.
+Tiene que ser una Wi-Fi de 2,4 GHz. Cuando se conecte, se borra de aquí sola.
+
+red=
+clave=
+pais=ES
+
+Solo si quieres entrar por SSH (usuario root): la contraseña que quieras ponerle.
+ssh=
